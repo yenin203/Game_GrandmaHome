@@ -1,0 +1,272 @@
+{
+ "integration": [
+  "把 truck-exterior.glb、truck-interior.glb 放到 site/public/models/car/；開車視角兩個一起載入，停在稻埕只載外觀。",
+  "整台包一個 group 並 rotation.y = +Math.PI / 2，車頭才會朝遊戲的 -Z。",
+  "材質：兩個檔都只有 solid（色票圖集，含清漆）與 glass。掛 RoomEnvironment 環境圖，envMapIntensity 0.55、color 乘 0.76，與 Items.tsx 相同。",
+  "玻璃 depthWrite = false。外觀 opacity 0.2、envMapIntensity 1.2；車內視角 opacity 0.06。",
+  "Cockpit.tsx 的方塊換成 GLB；方向盤用 steering-wheel 節點，每幀從初始 quaternion 重算後 rotateX(-car.steer * 2)。",
+  "DriveScene.tsx：眼睛與俯角依直橫用 camera.desktop／camera.portrait 的 eye_game 與 pitch；FOV 62／80 不變。",
+  "Yard.tsx 的 ParkedCar 換成外觀 GLB，車下另放一片接地陰影（遊戲的方向光陰影範圍蓋不到車），做法見 mock-car/truck/viewer.html。",
+  "Items.tsx 的車子範圍改用 collision_game_local（車身前後不對稱，不能用半寬半長）。",
+  "握方向盤的手：握點在 nodes.steering-wheel.grips（local 是方向盤節點座標，會跟著轉；position 是模型座標的靜止位置）。"
+ ],
+ "shade": "dark",
+ "paint": "#b28a6c",
+ "cream": "#f4ead8",
+ "coordinates": "GLB 座標：車頭 +X、上 +Y、駕駛左手邊 -Z，原點在車底地面。遊戲車頭是 -Z，整台繞 Y 轉 +90 度；轉換後 (x,y,z) -> (z,y,-x)。",
+ "budget": {
+  "exterior": {
+   "triangles": 22644,
+   "primitives": 10,
+   "bytes": 731764,
+   "nodes": [
+    "truck",
+    "body",
+    "door-left",
+    "door-right",
+    "wheel-fl",
+    "wheel-fr",
+    "wheel-rl",
+    "wheel-rr"
+   ]
+  },
+  "interior": {
+   "triangles": 9170,
+   "primitives": 3,
+   "bytes": 266300,
+   "nodes": [
+    "cockpit",
+    "charm",
+    "dash",
+    "steering-wheel"
+   ]
+  }
+ },
+ "atlas_swatches": 33,
+ "nodes": {
+  "wheel-fl": {
+   "pivot": [
+    1.2,
+    0.3,
+    -0.66
+   ],
+   "spin_axis": [
+    0,
+    0,
+    -1
+   ],
+   "radius": 0.3
+  },
+  "wheel-fr": {
+   "pivot": [
+    1.2,
+    0.3,
+    0.66
+   ],
+   "spin_axis": [
+    0,
+    0,
+    -1
+   ],
+   "radius": 0.3
+  },
+  "wheel-rl": {
+   "pivot": [
+    -1.14,
+    0.3,
+    -0.66
+   ],
+   "spin_axis": [
+    0,
+    0,
+    -1
+   ],
+   "radius": 0.3
+  },
+  "wheel-rr": {
+   "pivot": [
+    -1.14,
+    0.3,
+    0.66
+   ],
+   "spin_axis": [
+    0,
+    0,
+    -1
+   ],
+   "radius": 0.3
+  },
+  "door-left": {
+   "pivot": [
+    0.8,
+    0.65,
+    -0.71
+   ],
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "open_sign": -1
+  },
+  "door-right": {
+   "pivot": [
+    0.8,
+    0.65,
+    0.71
+   ],
+   "axis": [
+    0,
+    1,
+    0
+   ],
+   "open_sign": 1
+  },
+  "steering-wheel": {
+   "pivot": [
+    0.65,
+    0.815,
+    -0.32
+   ],
+   "axis_local": [
+    1,
+    0,
+    0
+   ],
+   "axis_car": [
+    0.9063,
+    -0.4226,
+    -0.0
+   ],
+   "left_turn": "繞本地 X 轉負角度（node.rotateX(-steer * 2)）",
+   "rim_radius": 0.162,
+   "tube_radius": 0.0135,
+   "grips": {
+    "left": {
+     "local": [
+      0.0,
+      0.0761,
+      -0.143
+     ],
+     "position": [
+      0.6821,
+      0.8839,
+      -0.463
+     ],
+     "tangent_local": [
+      0.0,
+      0.8829,
+      0.4695
+     ]
+    },
+    "right": {
+     "local": [
+      0.0,
+      0.0761,
+      0.143
+     ],
+     "position": [
+      0.6821,
+      0.8839,
+      -0.177
+     ],
+     "tangent_local": [
+      0.0,
+      -0.8829,
+      0.4695
+     ]
+    }
+   }
+  },
+  "charm": {
+   "pivot": [
+    0.688,
+    1.37,
+    -0.113
+   ],
+   "note": "可做小幅擺動"
+  }
+ },
+ "camera": {
+  "eye": [
+   0.1,
+   1.265,
+   -0.32
+  ],
+  "eye_game": [
+   -0.32,
+   1.265,
+   -0.1
+  ],
+  "yaw_in_glb": "看向 +X",
+  "desktop": {
+   "fov_vertical": 62,
+   "pitch": -0.08,
+   "eye": [
+    0.1,
+    1.265,
+    -0.32
+   ],
+   "eye_game": [
+    -0.32,
+    1.265,
+    -0.1
+   ]
+  },
+  "portrait": {
+   "fov_vertical": 80,
+   "pitch": -0.028,
+   "eye": [
+    0.1,
+    1.21,
+    -0.32
+   ],
+   "eye_game": [
+    -0.32,
+    1.21,
+    -0.1
+   ]
+  }
+ },
+ "collision_glb": {
+  "min": [
+   -1.797,
+   0.0,
+   -0.904
+  ],
+  "max": [
+   1.786,
+   1.64,
+   0.904
+  ]
+ },
+ "collision_game_local": {
+  "x": [
+   -0.904,
+   0.904
+  ],
+  "z": [
+   -1.786,
+   1.797
+  ],
+  "height": 1.64
+ },
+ "coverage": {
+  "desk": {
+   "below_windshield": 0.325,
+   "wheel": 0.19,
+   "dash": 0.277,
+   "roof_lining": -0.04,
+   "mirror_in_frame": true,
+   "charm_in_frame": true
+  },
+  "tall": {
+   "below_windshield": 0.38,
+   "wheel": 0.294,
+   "dash": 0.343,
+   "roof_lining": 0.094,
+   "mirror_in_frame": true,
+   "charm_in_frame": true
+  }
+ }
+}
