@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { setMuted } from '../audio/synth';
 import { PROMPTS } from '../lines';
+import { EN } from '../lines-en';
+import { wave } from '../scene/greet';
 import { back, putBack, restart } from '../scene/interact';
 import { cancelWash, startWash } from '../scene/table-wipe';
 import { ringBell } from '../scene/trike';
@@ -12,7 +14,7 @@ const touch = window.matchMedia('(pointer: coarse)').matches;
 const TAUGHT = 'grandma-home.walk-taught';
 
 export function Hud() {
-  const { phase, mode, shown, bubble, muted, prompt, guide, locked, moving, rounds, massaged, fade, held, quest, carrying, wiped, washing, washStep } = useGame();
+  const { phase, mode, shown, bubble, muted, prompt, guide, locked, moving, rounds, massaged, fade, held, quest, carrying, wiped, washing, washStep, tableAlmost, greet, driveStage } = useGame();
   const [teach, setTeach] = useState(false), [tucked, setTucked] = useState<string | null>(null);
   useEffect(() => { if (!quest) setTucked(null); }, [quest]);
   useEffect(() => {
@@ -34,6 +36,7 @@ export function Hud() {
           {!touch && !locked && <p className="hint">點畫面開始走動　WASD 走路・滑鼠轉頭・E 拿放</p>}
           {(held || carrying) && <button type="button" className="chip putback" data-act="putback" onClick={putBack}>放回原位{touch ? '' : '（Q）'}</button>}
           {teach && <p className="hint">{PROMPTS.walkHint}</p>}
+          {greet === 'offer' && <button type="button" className="chip wave" data-act="wave" onClick={wave}>{PROMPTS.wave}{touch ? '' : '（E）'}</button>}
           {shown && <button type="button" className="chip again" data-act="again" onClick={restart}>再整理一次</button>}
         </>
       )}
@@ -48,6 +51,7 @@ export function Hud() {
       )}
       {playing && (mode === 'table' || mode === 'massage') && <button type="button" className="chip back" data-act="back" onClick={back}>{mode === 'table' ? '站起來' : '好了'}</button>}
       {playing && mode === 'table' && !moving && !wiped && <button type="button" className="chip wash" data-act="wash" onClick={washing ? cancelWash : startWash}>{washing ? PROMPTS.washBack : PROMPTS.washButton}</button>}
+      {playing && mode === 'table' && !moving && !wiped && !washing && <p className="hint tabletip" role="status">{tableAlmost ? PROMPTS.tableAlmost : PROMPTS.tableTip}</p>}
       {playing && mode === 'table' && washStep > 0 && <p className="hint washing" role="status">{PROMPTS.washSteps[washStep]}</p>}
       {playing && mode === 'massage' && <div id="knead" className="knead" aria-hidden="true" />}
       {playing && mode === 'massage' && rounds === 0 && !massaged && <p className="hint massage">{PROMPTS.massageHint}</p>}
@@ -55,7 +59,7 @@ export function Hud() {
       {phase === 'drive' && <Suspense fallback={null}><DriveControls /></Suspense>}
       <div className={`fade${fade ? ' on' : ''}`} aria-hidden="true" />
       <button type="button" className="chip mute" data-act="mute" aria-pressed={muted} onClick={toggle}>{muted ? '聲音：關' : '聲音：開'}</button>
-      {bubble && playing && <p className="bubble" key={bubble.key} role="status"><b>阿嬤</b>{bubble.text}</p>}
+      {bubble && (playing || (phase === 'drive' && driveStage === 'foot')) && <p className="bubble" key={bubble.key} role="status"><b>阿嬤</b>{bubble.text}{EN[bubble.text] && <span className="en" lang="en">{EN[bubble.text]}</span>}</p>}
     </>
   );
 }

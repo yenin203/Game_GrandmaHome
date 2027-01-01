@@ -1,16 +1,29 @@
 // 所有聲音都用 Web Audio 即時合成，不下載音檔。
 let ctx: AudioContext | null = null;
 let master: GainNode;
+// 環境聲與移動聲各走一條，阿嬤說話時一起壓低
+let ambient: GainNode, moves: GainNode, duck: GainNode;
 let noise: AudioBuffer;
 let wipeGain: GainNode;
 
-export const audio = (): { ctx: AudioContext; out: GainNode; noise: AudioBuffer } | null => (ctx ? { ctx, out: master, noise } : null);
+/** 環境聲（蟬、電扇、收音機、水、瓦斯）接這裡。 */
+export const audio = (): { ctx: AudioContext; out: GainNode; noise: AudioBuffer } | null => (ctx ? { ctx, out: ambient, noise } : null);
+export const buses = () => (ctx ? { ctx, master, moves, duck, noise } : null);
+/** 阿嬤說話時（語音檔之後補）：環境聲與引擎、腳步等降到一半。 */
+export function speaking(on: boolean): void { if (ctx) duck.gain.setTargetAtTime(on ? 0.5 : 1, ctx.currentTime, 0.12); }
 
 /** 要在使用者手勢裡呼叫。 */
 export function unlock(muted: boolean): void {
   if (ctx) { void ctx.resume(); return; }
   ctx = new AudioContext();
+  // iOS 要在手勢裡實際放一個聲音才算解鎖
+  const silent = ctx.createBufferSource(); silent.buffer = ctx.createBuffer(1, 1, 22050); silent.connect(ctx.destination); silent.start(); void ctx.resume();
   master = ctx.createGain(); master.gain.value = muted ? 0 : 0.9; master.connect(ctx.destination);
+  duck = ctx.createGain(); duck.connect(master);
+  ambient = ctx.createGain(); ambient.connect(duck);
+  moves = ctx.createGain(); moves.connect(duck);
+  // 切到別的分頁整個停住，回來從原處接著
+  document.addEventListener('visibilitychange', () => { if (ctx) void (document.hidden ? ctx.suspend() : ctx.resume()); });
   noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
   const d = noise.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;

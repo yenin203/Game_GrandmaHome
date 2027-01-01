@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Mesh, Quaternion, Vector3, type Group, type Object3D, type PerspectiveCamera } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { trikeRolling, trikeStop } from '../audio/moves';
 import { player } from '../player/move';
 import { useGame } from '../store';
 import { measureGrips, trikeArms, updateTrikeHands } from './trike-hands';
@@ -48,7 +49,8 @@ export function Tricycle() {
     }
     if (riding && !b.riding) { b.t = 0; b.from.copy(camera.position); b.q.copy(camera.quaternion); }
     b.riding = riding;
-    if (!riding) { updateTrikeHands(camera, false); return; }
+    if (!riding) { trikeStop(); updateTrikeHands(camera, false); return; }
+    trikeRolling(Math.abs(trike.v) / 1.8, trike.wheel / FRONT_R);
     // CameraRig 之後蓋上騎乘視角
     b.t = Math.min(1, b.t + dt / 0.6);
     const k = b.t * b.t * (3 - 2 * b.t), at = new Vector3(trike.x + Math.sin(trike.yaw) * BEHIND, EYE, trike.z + Math.cos(trike.yaw) * BEHIND);

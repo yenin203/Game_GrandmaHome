@@ -2,7 +2,7 @@
 import type { ItemId } from './scene/items-data';
 
 export const LINES = {
-  hello: '回來啦？外面很熱齁。阿嬤這邊有點亂，免急，慢慢來就好。',
+  hello: '回來啦？外面很熱齁。慢慢來就好。',
   tableStart: '這張桌子，你阿公以前每天都擦。',
   tableDone: '喔，亮晶晶，都可以照鏡子了。',
   clothDirty: '抹布髒了，搓一搓再擦。',
@@ -26,7 +26,7 @@ export const LINES = {
     box: { name: '針線盒', ask: ['釦子鬆了，幫我拿針線盒，裝餅乾那種鐵盒子。', '這件衣服脫線了，針線盒幫我拿一下。'], room: '在正廳低低的地方找找看，外面竹篩旁邊也有可能。', story: ['你爸小時候每次打開都以為有餅乾，打開都是線，哭得咧。', '以前過年的新衣服，是我踩裁縫車一件一件做的，做到半夜。'] },
     mug: { name: '琺瑯杯', ask: ['口好渴，我那個白色鐵杯子呢？', '天氣這麼熱，阿嬤想倒杯冬瓜茶，杯子呢？'], room: '去廚房看看。', story: ['這個杯子是農會換的，摔了好幾次都沒壞，比你爸耐摔。', '你阿公喝茶只認這一個，別的杯子倒給他，他就說味道不對。'] },
     radio: { name: '收音機', ask: ['幫我把收音機拿來，下午有我愛聽的節目。', '屋裡太安靜了，把收音機拿來陪阿嬤。'], room: '阿嬤房間找一下。', story: ['以前整個院子就這一台，大家搬凳子圍著聽。', '有一次颱風停電，全家就靠它聽消息，電池省著用。'] },
-    slipper: { name: '紅拖鞋', ask: ['我的拖鞋怎麼只剩一腳？', '阿嬤單腳跳很累欸，另一隻拖鞋在哪？'], room: '不是在房間就是在走廊。', story: ['一定是隔壁那隻小狗叼去玩的，每次都這樣。', '這雙是趕集買的，老闆說穿到我當阿祖都不會壞，看起來快了。'] },
+    slipper: { name: '紅拖鞋', ask: ['我的拖鞋怎麼只剩一腳？', '阿嬤單腳跳很累欸，另一隻拖鞋在哪？'], room: '不是在房間就是在外面。', story: ['一定是隔壁那隻小狗叼去玩的，每次都這樣。', '這雙是菜市場買的，老闆說穿到我當阿祖都不會壞，看起來快了。'] },
   } as Record<'glasses' | 'photo' | 'box' | 'mug' | 'radio' | 'slipper', { name: string; ask: string[]; room: string; found?: string; story: string[] }>,
   questNear: '走近一點看看，好像在發亮喔。',
   questThanks: ['哎唷，就是這個！', '還是你厲害。', '放哪裡我自己都忘了齁。'],
@@ -37,6 +37,7 @@ export const PROMPTS = {
   pick: (name: string) => `拿起${name}`,
   tv: ['開電視', '轉台', '轉台', '關電視'],
   ride: '騎三輪車',
+  wave: '跟阿嬤揮手',
   things: { stove: ['開瓦斯爐', '關火'], faucet: ['開水龍頭', '關水'], cupboard: ['打開菜櫥', '關上菜櫥'], wardrobe: ['打開衣櫃', '關上衣櫃'], radio: ['開收音機', '關收音機'] },
   chat: '跟阿嬤聊聊',
   askGrandma: '問阿嬤',
@@ -49,6 +50,10 @@ export const PROMPTS = {
   wrong: '這裡放不下',
   clearTable: '桌上先收一收',
   wipe: '擦桌子',
+  wipeMore: '桌子還沒擦到亮晶晶，再擦一下',
+  guideTableMore: '桌子還沒擦到亮晶晶',
+  tableTip: '把灰塵全部擦掉，擦到亮晶晶',
+  tableAlmost: '還有一點點，看發亮的地方',
   massage: '幫阿嬤按摩',
   washButton: '洗抹布',
   washBack: '回去擦桌子',

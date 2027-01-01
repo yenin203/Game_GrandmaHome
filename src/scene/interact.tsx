@@ -21,6 +21,8 @@ import { PORCH_Z } from '../courtyard-layout';
 import { ask, askAgain, deliver, giveBack, headBone, nameOf, objects, quest, resetQuest, SHAPE, take } from './quest';
 import { dismount, FRONT_R, mount, resetTrike, ringBell, rideBlocks, trike } from './trike';
 import { STOOL, TABLE } from './items-data';
+import { greetArms, updateGreet, wave } from './greet';
+import { revealIn, revealOut, revealReset } from './reveal';
 import { models } from '../rooms/room-models';
 import { inRoom } from '../rooms/Rooms';
 import { on, THINGS, type Thing } from '../rooms/rooms-data';
@@ -43,6 +45,8 @@ const later = (ms: number, fn: () => void) => { timers.push(window.setTimeout(fn
 const held = (): Item | null => items.find((it) => it.held) ?? null;
 const onTable = (): boolean => items.some((it) => !it.placed && !it.held && Math.abs(it.obj.position.y - TABLE.top) < 0.02 && Math.abs(it.obj.position.x - TABLE.x) < TABLE.w / 2 && Math.abs(it.obj.position.z - TABLE.z) < TABLE.d / 2);
 
+/** 擦過但還沒擦完。 */
+const halfWiped = (): boolean => cleanRatio() > 0.005;
 /** 眼睛到目標之間有沒有隔著牆（只看平面）。 */
 function walled(x: number, z: number): boolean {
   const n = 24;
@@ -104,11 +108,11 @@ function aim(): { target: string | null; prompt: string | null; guide: boolean; 
   }
   const hit = ray.ray.intersectPlane(tablePlane, a);
   if (hit && Math.abs(a.x - TABLE.x) < TABLE.w / 2 && Math.abs(a.z - TABLE.z) < TABLE.d / 2 && ray.ray.origin.distanceTo(a) < REACH && !walled(a.x, a.z)) {
-    const prompt = onTable() ? PROMPTS.clearTable : s.wiped ? null : PROMPTS.wipe;
+    const prompt = onTable() ? PROMPTS.clearTable : s.wiped ? null : halfWiped() ? PROMPTS.wipeMore : PROMPTS.wipe;
     return { target: 'table', prompt, guide: false, item: null };
   }
   // 十件都收好了：沒對到東西時，輕輕帶到下一件
-  const next = s.placed === items.length ? (!s.wiped ? PROMPTS.guideTable : !s.massaged ? PROMPTS.guideGrandma : null) : null;
+  const next = s.placed === items.length ? (!s.wiped ? (halfWiped() ? PROMPTS.guideTableMore : PROMPTS.guideTable) : !s.massaged ? PROMPTS.guideGrandma : null) : null;
   return { target: null, prompt: next, guide: !!next, item: null };
 }
 
@@ -118,6 +122,8 @@ export function act(): void {
   if (s.mode === 'ride') { if (!dismount()) wrongUntil = performance.now() + 1600; return; }
   if (s.mode !== 'walk') { back(); return; }
   const found = aim();
+  // 準星對著東西就做那件事；什麼都沒對到才是揮手
+  if (!found.target && !held() && s.greet === 'offer') { wave(); return; }
   if (found.target === 'quest') { if (held()) sfx.back(); else { if (quest.item === 'radio') setThing('radio', false); take(); } return; }
   if (quest.stage === 'held') { if (found.target === 'grandma') deliver(); else sfx.back(); return; }
   if (held()) {
@@ -129,7 +135,7 @@ export function act(): void {
   else if (found.target && found.target in THINGS) toggleThing(found.target as Thing);
   else if (found.target === 'trike') { releaseAll(); sfx.pick(); mount(); }
   else if (found.target === 'tv') { const tv = (s.tv + 1) % 4; useGame.setState({ tv }); sfx.tv(tv); }
-  else if (found.target === 'table' && found.prompt === PROMPTS.wipe) enter('table');
+  else if (found.target === 'table' && (found.prompt === PROMPTS.wipe || found.prompt === PROMPTS.wipeMore)) enter('table');
   else if (found.target === 'grandma' && found.prompt === PROMPTS.massage) enter('massage');
   else if (found.target === 'glasses') deliver();
   else if (found.target === 'grandma' && quest.stage === 'asked') askAgain();
@@ -170,6 +176,7 @@ function place(it: Item): void {
 function enter(mode: 'table' | 'massage'): void {
   releaseAll(); unlock(); sfx.pick();
   useGame.setState({ mode, moving: true, prompt: null, target: null });
+  revealIn(() => { useGame.setState({ moving: false }); });
   if (mode === 'table') { enterWipe(); say(LINES.tableStart); }
   else enterMassage();
 }
@@ -177,9 +184,14 @@ export function back(): void {
   const s = useGame.getState();
   if (s.mode === 'walk' || s.moving) return;
   if (s.mode === 'ride') { act(); return; }
-  endPointer(); leaveMassage(); leaveWipe();
-  useGame.setState({ mode: 'walk', moving: true });
-  later(1100, maybeFinish);
+  endPointer();
+  useGame.setState({ moving: true });
+  revealOut(() => {
+    if (useGame.getState().mode === 'walk') return;
+    leaveMassage(); leaveWipe();
+    useGame.setState({ mode: 'walk', moving: true });
+    later(1100, maybeFinish);
+  });
 }
 
 function maybeFinish(): void {
@@ -193,7 +205,7 @@ function maybeFinish(): void {
 /** 全部弄亂再整理一次，換另一組起點。 */
 export function restart(): void {
   timers.forEach(clearTimeout); timers = [];
-  endPointer(); leaveMassage(); leaveWipe(); resetPlayer(); resetTrike(); resetQuest(); resetThings();
+  endPointer(); revealReset(); leaveMassage(); leaveWipe(); resetPlayer(); resetTrike(); resetQuest(); resetThings();
   scatter(currentSet() + 1); resetWipe(); fanHum(false);
   mood.relax = mood.happy = 0; wrongUntil = 0;
   useGame.setState({ phase: 'play', mode: 'walk', placed: 0, held: null, wiped: false, massaged: false, rounds: 0, shown: false, shots: null });
@@ -325,7 +337,8 @@ export function Interact() {
   useFrame(({ clock }, raw) => {
     const dt = Math.min(raw, 0.05), s = useGame.getState();
     updateCarry();
-    updateMassage(dt, clock.elapsedTime);
+    updateGreet(dt, camera);
+    updateMassage(dt, clock.elapsedTime, camera);
     updateRing(toScreen);
     const h = held();
     if (h) h.ghost.visible = s.mode === 'walk' && Math.hypot(player.x - h.home.p.x, player.z - h.home.p.z) < 1.8;
@@ -337,6 +350,6 @@ export function Interact() {
     if (tip) tip.style.top = found.target === 'tv' ? `${tvView(camera, el).bottom + 16}px` : '';
     if (found.target !== s.target || found.prompt !== s.prompt || found.guide !== s.guide) useGame.setState({ target: found.target, prompt: found.prompt, guide: found.guide });
   });
-  return <primitive object={carry} />;
+  return <><primitive object={carry} /><primitive object={greetArms} /></>;
 }
 

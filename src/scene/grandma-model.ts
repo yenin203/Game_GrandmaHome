@@ -11,7 +11,7 @@ grandma.rotation.y = Math.PI;
 const bones = new Map<string, Bone[]>();
 const blink = { value: 0 };
 /** relax 累積的放鬆程度、press 目前按的位置與力道、happy 剛按對的餘韻。 */
-export const mood = { relax: 0, press: 0, pressU: 0, happy: 0 };
+export const mood = { relax: 0, press: 0, pressU: 0, happy: 0, look: 0, nod: 0, lift: 0 };
 /** a、b 是兩隻手按的位置，ampA、ampB 各自的凹陷深度（公尺）。 */
 export const press = { a: new Vector3(), b: new Vector3(), ampA: 0, ampB: 0 };
 const uniforms = { uBlink: blink, uDentA: { value: press.a }, uDentB: { value: press.b }, uDent: { value: new Vector2() } };
@@ -73,6 +73,8 @@ function set(name: string, x: number, y = 0, z = 0): void { for (const b of bone
 export function poseGrandma(t: number, dt: number): void {
   const r = mood.relax, p = mood.press, u = mood.pressU, breath = Math.sin(t * (1.7 - r * 0.7));
   mood.happy = Math.max(0, mood.happy - dt * 0.45);
+  mood.nod = Math.max(0, mood.nod - dt * 0.6);
+  const nod = mood.nod > 0 ? Math.max(0, Math.sin((1 - mood.nod) * 14)) * 0.2 : 0;
   uniforms.uDent.value.set(press.ampA, press.ampB);
   const squeeze = Math.min(1, Math.max(mood.happy * 1.4, p > 0.05 ? r * 0.5 + p * 0.5 : r * 0.25));
   blink.value += (squeeze - blink.value) * Math.min(1, dt * 7);
@@ -85,9 +87,9 @@ export function poseGrandma(t: number, dt: number): void {
     set(`arm_${S}`, -0.3, 0, 0.06 * s); set(`fore_${S}`, -0.72, -0.3 * s); set(`fing_${S}`, -0.12);
   }
   const lean = p * u;
-  set('spine1', 0.14); set('spine2', breath * 0.016, 0, lean * 0.03); set('spine3', 0.17 + breath * 0.012 + p * 0.05, 0, lean * 0.04);
-  set('neck', 0.13 + p * 0.07, 0, -lean * 0.05);
-  set('head', -0.24 + mood.happy * 0.07 + p * 0.06, Math.sin(t * 0.31) * 0.09 * (1 - r), -r * 0.11 - lean * 0.1 + Math.sin(t * 0.55) * 0.02);
+  set('spine1', 0.14); set('spine2', breath * 0.016, 0, lean * 0.03); set('spine3', 0.17 + breath * 0.012 + p * 0.05, mood.look * 0.22, lean * 0.04);
+  set('neck', 0.13 + p * 0.07, mood.look * 0.3, -lean * 0.05);
+  set('head', -0.24 + mood.happy * 0.07 + p * 0.06 + nod - mood.lift * 0.12, mood.look * 0.48 + Math.sin(t * 0.31) * 0.09 * (1 - r), -r * 0.11 - lean * 0.1 + Math.sin(t * 0.55) * 0.02);
 }
 
 /** 骨頭的世界座標。 */

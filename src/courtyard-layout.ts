@@ -19,8 +19,30 @@ export const PORCH_Z = -3.5;
 export const PILLARS = [-9, -5.8, -2.6, 2.6, 5.8, 9];
 export const TRAYS: [number, number][] = [[-4.4, -4.6], [-3.4, -5.5]];
 export const TV = { x: -1.93, z: 1.45 };
-/** 下車後走進正廳的路線，終點就是開場位置。 */
-export const START_PATH: [number, number][] = [[0.2, -4.4], [0, -1.3], [0.55, 2]];
+/** 打招呼站的地方：阿嬤斜前方約 1.7 公尺。 */
+export const GREET_SPOT: [number, number] = [0.1, -3.3];
+/** 下車後走進正廳的路線：先靠向阿嬤，停下打招呼，再從門中間進去；終點就是開場位置。 */
+export const START_PATH: [number, number][] = [[0.35, -4.9], GREET_SPOT, [0, -2], [0, -0.8], [0.55, 2]];
+
+/** 折線的轉角磨成圓弧（二次貝茲），切到東西就縮小半徑。回傳密一點的折線。 */
+export function roundPath(points: [number, number][], free: (x: number, z: number) => boolean, radius = 1.4): [number, number][] {
+  const out: [number, number][] = [points[0]!];
+  for (let i = 1; i < points.length - 1; i++) {
+    const a = points[i - 1]!, v = points[i]!, b = points[i + 1]!;
+    const la = Math.hypot(v[0] - a[0], v[1] - a[1]), lb = Math.hypot(b[0] - v[0], b[1] - v[1]);
+    if (la < 1e-3 || lb < 1e-3) continue;
+    let d = Math.min(radius, i === 1 ? la : la / 2, i === points.length - 2 ? lb : lb / 2), curve: [number, number][] = [];
+    for (;;) {
+      const p: [number, number] = [v[0] + (a[0] - v[0]) * d / la, v[1] + (a[1] - v[1]) * d / la], q: [number, number] = [v[0] + (b[0] - v[0]) * d / lb, v[1] + (b[1] - v[1]) * d / lb];
+      curve = Array.from({ length: 17 }, (_, k) => { const t = k / 16, u = 1 - t; return [u * u * p[0] + 2 * u * t * v[0] + t * t * q[0], u * u * p[1] + 2 * u * t * v[1] + t * t * q[1]]; });
+      if (d < 0.08 || curve.every(([x, z]) => free(x, z))) break;
+      d *= 0.8;
+    }
+    out.push(...curve);
+  }
+  out.push(points[points.length - 1]!);
+  return out;
+}
 /** 停好的車（開車回來才有）。 */
 export const parked = { x: 2, z: -10.75, yaw: 0, door: false };
 
@@ -34,6 +56,8 @@ export const PROPS = {
   /** 曬衣竿沿南護龍前擺，兩端的 z。 */
   pole: { x: 8.4, z0: -13, z1: -9 },
 };
+/** 腳下是什麼：簷廊、屋裡、廚房是磨石子，稻埕是紅磚。 */
+export const surfaceAt = (x: number, z: number): 'brick' | 'terrazzo' => (z > PORCH_Z || (x > 9.6 && z > -7.55 && z < -3.95) ? 'terrazzo' : 'brick');
 export type Rect = readonly [x0: number, x1: number, z0: number, z1: number];
 /** 牆（擋路，也擋住準星）。正廳的門是 z = -1.3 上 x ±0.65 的缺口。 */
 export const WALLS: readonly Rect[] = [

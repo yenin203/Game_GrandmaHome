@@ -1,6 +1,7 @@
 // 動手開關房間裡的東西。
 import gsap from 'gsap';
 import { gas, playRadio, water } from '../audio/rooms';
+import { cabinetSound } from '../audio/moves';
 import { sfx } from '../audio/synth';
 import { reducedMotion } from '../scene/CameraRig';
 import { shadows } from '../scene/Items';
@@ -20,7 +21,7 @@ export function setThing(thing: Thing, value: boolean): void {
   if (thing === 'radio') playRadio(value);
 }
 export function toggleThing(thing: Thing): void {
-  if (thing === 'cupboard' || thing === 'wardrobe') sfx.back(); else sfx.snap();
+  if (thing === 'cupboard' || thing === 'wardrobe') cabinetSound(!on[thing]); else sfx.snap();
   setThing(thing, !on[thing]);
 }
 export function resetThings(): void { for (const t of Object.keys(on) as Thing[]) if (on[t]) setThing(t, false); }

@@ -3,6 +3,8 @@ import { useFrame, useThree } from '@react-three/fiber';
 import gsap from 'gsap';
 import { useEffect, useRef } from 'react';
 import { PerspectiveCamera, Quaternion, Scene, Vector2, Vector3, WebGLRenderer } from 'three';
+import { walked, walkReset } from '../audio/moves';
+import { surfaceAt } from '../courtyard-layout';
 import { EYE, player, step } from '../player/move';
 import { useGame, type Mode } from '../store';
 import { massageShot } from './massage';
@@ -63,12 +65,13 @@ export function CameraRig() {
     const lens = camera as PerspectiveCamera;
     from.current = { pos: camera.position.clone(), q: camera.quaternion.clone(), fov: lens.fov };
     blend.current.t = 0;
-    const tween = gsap.to(blend.current, { t: 1, duration: reducedMotion() ? 0.001 : 0.8, ease: 'power2.inOut', onComplete: () => { useGame.setState({ moving: false }); } });
+    const tween = gsap.to(blend.current, { t: 1, duration: reducedMotion() ? 0.001 : 0.8, ease: 'power2.inOut', onComplete: () => { if (mode !== 'table' && mode !== 'massage') useGame.setState({ moving: false }); } });      // 擦桌子、按摩要等手放好（interact.tsx）
     return () => { tween.kill(); };
   }, [mode, camera, gl, scene]);
   useFrame(({ gl: r }, raw) => {
     const dt = Math.min(raw, 0.05), s = useGame.getState(), aspect = size.width / size.height;
-    if (s.mode === 'walk' && !s.moving && s.phase === 'play') step(dt, obstacles());
+    if (s.mode === 'walk' && !s.moving && s.phase === 'play') { step(dt, obstacles()); walked(player.x, player.z, surfaceAt(player.x, player.z)); }
+    else if (s.phase === 'play') walkReset();
     const to = modePose(s.mode, aspect), k = blend.current.t, f = from.current, lens = camera as PerspectiveCamera;
     if (f && k < 1) { camera.position.lerpVectors(f.pos, to.pos, k); camera.quaternion.slerpQuaternions(f.q, to.q, k); }
     else { camera.position.copy(to.pos); camera.quaternion.copy(to.q); }

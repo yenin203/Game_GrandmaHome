@@ -2,6 +2,7 @@
 import { CanvasTexture, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Raycaster, Plane, Vector2, Vector3 } from 'three';
 import { allClean, canvasVisible, cleanRatio, remaining, removed, resetDust, settle, stamp, T } from './table-dust';
 import { armsReady, createArms, type Pose, type Side } from './arms';
+import { below, reveal } from './reveal';
 import { BASIN, basin, clothMesh, drips, dustFilm, foam, gloss, handMap, tableTop, towelMaterial, twistMesh, water } from './table-props';
 
 export { cleanRatio };
@@ -9,6 +10,8 @@ const arms = createArms({ mirror: T.x, shadow: true });
 const hands = arms.group, { pose: poseArm, tipWorld } = arms;
 export const DIST = 0.55;
 const HOME = { x: -0.42, z: 0.82 }, STEP = 0.008;
+/** 擦掉這麼多比例就算「快好了」：換提示字，停手一下剩下的灰會發亮。 */
+export const ALMOST = 0.85;
 /** 擦掉全桌這麼多比例的灰，抹布就到「很髒」；一張桌子大約洗兩次。 */
 const DIRT_AT = 0.4;
 
@@ -27,6 +30,8 @@ export type Sound =
   | { type: 'done' };                    // 整張擦完
 export const events = { done: () => {}, dirty: () => {}, washed: () => {}, sound: (_: Sound) => {} };
 let wiping = false, soaking = false, rubDir = 0, wrung = 0;
+/** 手現在在哪一邊（桌上或臉盆）；換邊時先收出畫面，鏡頭移過去，快到了再伸進來。 */
+let place: 'wipe' | 'wash' = 'wipe', lift = 1;
 
 // ── 場景 ──
 export const group = new Group();
@@ -88,7 +93,7 @@ function prepare(): void {
 }
 
 export function enterWipe(): void {
-  state.mode = 'wipe'; hands.visible = tools.visible = true; blend = 0;
+  state.mode = 'wipe'; hands.visible = tools.visible = true; blend = 0; place = 'wipe'; lift = 1;
   pointer.down = false;
 }
 export function leaveWipe(): void { if (wiping) { wiping = false; events.sound({ type: 'wipe', speed: 0 }); } state.mode = 'off'; hands.visible = tools.visible = false; pointer.down = false; }
@@ -135,7 +140,7 @@ const ray = new Raycaster(), ndc = new Vector2(), hit = new Vector3(), top = new
 
 function wipeStep(dt: number, camera: PerspectiveCamera, aspect: number): void {
   const c = state.cloth, was = { ...c };
-  if (pointer.down && !state.wiped && blend < 0.05) {
+  if (pointer.down && !state.wiped && blend < 0.05 && lift >= 1) {
     ndc.set(pointer.x * 2 - 1, 1 - pointer.y * 2); ray.setFromCamera(ndc, camera);
     if (ray.ray.intersectPlane(top, hit)) {
       const k = 1 - Math.exp(-dt * 18), max = 1.3 * dt;
@@ -148,7 +153,7 @@ function wipeStep(dt: number, camera: PerspectiveCamera, aspect: number): void {
   const yaw = -0.2 + clamp(state.vel.x * 0.35, -0.28, 0.28);
   // 沿路每 8 公釐蓋一次布的形狀
   let got = 0;
-  if (pointer.down && !state.wiped && blend < 0.05) {
+  if (pointer.down && !state.wiped && blend < 0.05 && lift >= 1) {
     const keep = state.dirt <= 0.6 ? 0 : 0.965 * Math.min(1, (state.dirt - 0.6) / 0.4);
     const dx = c.x - stampedAt.x, dz = c.z - stampedAt.z, d = Math.hypot(dx, dz), n = Math.floor(d / STEP);
     for (let i = 1; i <= n; i++) got += stamp(stampedAt.x + dx * (i * STEP / d), stampedAt.z + dz * (i * STEP / d), yaw, keep);
@@ -184,7 +189,7 @@ let lastRemoved = 0;
 function washStep(dt: number): void {
   const w = BASIN.water, dx = pointer.down ? pointer.x - pointer.lastX : 0;
   pointer.lastX = pointer.x;
-  const ready = blend > 0.95;
+  const ready = blend > 0.95 && lift >= 1;
   if (ready && pointer.down && finishAt < 0) {
     if (state.washStep === 1) state.progress += dt / 0.8;
     else if (state.washStep === 2) state.progress += Math.abs(dx) / 2.4;
@@ -218,7 +223,7 @@ function washStep(dt: number): void {
     rag.shape(BASIN.x, w + 0.085, BASIN.z - 0.008, twist, gripPoints);
   }
   drops.update(step === 3 && pointer.down ? 1 : finishAt > 0 ? 0.3 : 0, now, w + 0.06);
-  if (finishAt > 0 && now >= finishAt) {
+  if (finishAt > 0 && now >= finishAt && state.mode === 'wash') {
     state.dirt = 0; state.washes++; state.wet = 1; state.mode = 'wipe'; state.washStep = 0; finishAt = -1; pointer.down = false; events.washed();
   }
 }
@@ -227,9 +232,15 @@ export function updateWipe(dt: number, camera: PerspectiveCamera, aspect: number
   if (state.mode === 'off' || !armsReady()) return;
   if (!base || portrait !== aspect < 1) { portrait = aspect < 1; prepare(); }
   now += dt;
-  blend = clamp(blend + (state.mode === 'wash' ? 1 : -1) * dt / 0.7, 0, 1);
+  if (state.mode !== place) { lift = Math.max(0, lift - dt / 0.25); if (lift === 0) place = state.mode; }
+  else {
+    blend = clamp(blend + (place === 'wash' ? 1 : -1) * dt / 0.7, 0, 1);
+    if (Math.abs(blend - (place === 'wash' ? 1 : 0)) < 0.2) lift = Math.min(1, lift + dt / 0.3);
+  }
+  // 姿勢在原位算，算完才挪
+  hands.position.set(0, 0, 0); cloth.mesh.position.set(0, 0, 0); rag.mesh.position.set(0, 0, 0); hands.updateMatrixWorld(true);
   state.wet = Math.max(0, state.wet - dt / 18);
-  if (state.mode === 'wash') washStep(dt);
+  if (place === 'wash') washStep(dt);
   else {
     cloth.mesh.visible = true; rag.mesh.visible = false; drops.update(0, now, 0);
     wipeStep(dt, camera, aspect);
@@ -240,6 +251,10 @@ export function updateWipe(dt: number, camera: PerspectiveCamera, aspect: number
     pool.update(now, murky);
   suds.update(state.mode === 'wash' ? (state.washStep === 2 ? state.progress : state.washStep === 3 ? 1 - 0.5 * state.progress : 0) : 0, now);
   gloss.value.set(state.look.x - 0.06, state.look.z - 0.07);
+  const shown = Math.min(lift, reveal.v), show = shown > 0;
+  arms.show('l', show); arms.show('r', show);
+  if (!show) cloth.mesh.visible = rag.mesh.visible = false;
+  else if (shown < 1) { below(camera, shown, true, hands.position); cloth.mesh.position.copy(hands.position); rag.mesh.position.copy(hands.position); }
   celebrate();
 }
 
@@ -248,17 +263,19 @@ function celebrate(): void {
   const age = doneAt < 0 ? -1 : now - doneAt;
   sheen.material.opacity = age >= 0 && age < 1.3 ? 0.3 * Math.sin(Math.PI * age / 1.3) : 0;
   sheen.position.x = T.x0 + 0.14 + (T.w - 0.28) * clamp(age / 1.3, 0, 1);
-  const hint = !state.wiped && stale > 3.5 && cleanRatio() > 0.97 ? remaining(3) : [];
+  const hint = !state.wiped && stale > 1.5 && cleanRatio() > ALMOST
+    // 鏡頭跟著抹布，從最靠近它的開始亮，手機直拿才看得到
+    ? remaining(99).sort((a, b) => Math.hypot(a[0] - state.cloth.x, a[1] - state.cloth.z) - Math.hypot(b[0] - state.cloth.x, b[1] - state.cloth.z)).slice(0, sparks.length) : [];
   sparks.forEach((m, i) => {
     let size = 0;
     if (age >= 0.2 && age < 1.8) { m.position.set(T.x0 + 0.08 + ((i * 0.37) % 0.86), T.top + 0.01, T.z0 + 0.07 + ((i * 0.23) % 0.46)); size = Math.max(0, Math.sin((age - 0.2 - i * 0.1) * 4)) * 1.6; }
-    else if (hint[i]) { m.position.set(hint[i]![0], T.top + 0.006, hint[i]![1]); size = Math.max(0, Math.sin(now * 3 + i * 2)) * 0.9; }
+    else if (hint[i]) { m.position.set(hint[i]![0], T.top + 0.006, hint[i]![1]); size = 1.15 + Math.sin(now * 4 + i * 2) * 0.35; }      // 一直亮著，大小跳動
     m.visible = size > 0.02; m.scale.setScalar(size);
   });
 }
 
 // ── 給畫面與驗證讀 ──
-export const washInfo = (): { step: number; ready: boolean } => ({ step: state.mode === 'wash' ? state.washStep : 0, ready: state.mode === 'wash' && blend > 0.95 });
+export const washInfo = (): { step: number; ready: boolean } => ({ step: state.mode === 'wash' ? state.washStep : 0, ready: state.mode === 'wash' && place === 'wash' && blend > 0.95 && lift >= 1 });
 export function tableState() {
   return { cloth: [state.cloth.x, state.cloth.z], remain: state.wiped ? [] : remaining(3), dustVisible: canvasVisible(), dirt: state.dirt, washes: state.washes, washStep: state.washStep };
 }

@@ -1,6 +1,6 @@
 // 背部按摩（近看版）：低頭看阿嬤的背，只有兩隻手。按對位置並按住，手才揉、圈圈才填滿。
 import gsap from 'gsap';
-import { Raycaster, Vector2, Vector3, type Camera } from 'three';
+import { Raycaster, Vector2, Vector3, type Camera, type PerspectiveCamera } from 'three';
 import { sfx } from '../audio/synth';
 import { HINTS, LINES } from '../lines';
 import { say, useGame } from '../store';
@@ -10,6 +10,7 @@ import { reducedMotion } from './CameraRig';
 import { mood, press } from './grandma-model';
 import { contact, dressGrandma, HAND_POINTS, kneadAt } from './grandma-close';
 import { STOOL } from './items-data';
+import { below, reveal } from './reveal';
 
 const arms = createArms({ mirror: STOOL.x, clamp: true });
 export const hands = arms.group;
@@ -186,7 +187,7 @@ function animateHands(dt: number, time: number): void {
   palmWorld(active, pad); press.b.copy(pad); press.ampB = depth * 0.005;
 }
 
-export function updateMassage(dt: number, time: number): void {
+export function updateMassage(dt: number, time: number, camera: PerspectiveCamera): void {
   if (!hands.visible) return;
   const t0 = performance.now(), s = useGame.getState(), going = !done(), spot = spotOf(s.rounds);
   const g = goal();
@@ -200,7 +201,14 @@ export function updateMassage(dt: number, time: number): void {
   const before = phase;
   if (good) phase += dt; else if (knead === 0) phase = 0;
   if (good && Math.floor(before) !== Math.floor(phase)) sfx.knead(0.5);
+  // 解手的姿勢要在原位算，算完才整組往畫面下方挪
+  hands.position.set(0, 0, 0); hands.updateMatrixWorld(true);
   animateHands(dt, time);
+  arms.show('l', reveal.v > 0); arms.show('r', reveal.v > 0);
+  if (reveal.v < 1) {
+    below(camera, reveal.v, false, hands.position);
+    press.ampA = press.ampB = 0; kneadAt.z = 0; contact.forEach((c) => { c.w = 0; });
+  }
   mood.press = knead * 0.6; mood.pressU = (pointer.x - SX) / 0.12;
   cpu = lerp(cpu, performance.now() - t0, 0.05);
 

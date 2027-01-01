@@ -2,7 +2,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import type { PerspectiveCamera } from 'three';
 import { shadows } from './Items';
-import { group, updateWipe, washInfo } from './table-wipe';
+import { ALMOST, cleanRatio, group, updateWipe, washInfo } from './table-wipe';
 import { useGame } from '../store';
 
 export function Table() {
@@ -12,7 +12,8 @@ export function Table() {
     const s = useGame.getState(), w = washInfo();
     if (s.mode === 'table') shadows.dirty = 2;
     const step = w.ready ? w.step : 0;
-    if (s.washing !== w.step > 0 || s.washStep !== step) useGame.setState({ washing: w.step > 0, washStep: step });
+    const almost = cleanRatio() > ALMOST;
+    if (s.washing !== w.step > 0 || s.washStep !== step || s.tableAlmost !== almost) useGame.setState({ washing: w.step > 0, washStep: step, tableAlmost: almost });
   });
   return <primitive object={group} />;
 }
